@@ -1,0 +1,9 @@
+bs.py
+src.__pycache__
+.ipynb_checkpoints/
+**/.ipynb_checkpoints/
+data
+assistant_main,py
+__pycache__/
+*.pyc
+src/assistant/faiss_index/
