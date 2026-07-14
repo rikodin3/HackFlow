@@ -4,12 +4,13 @@ import logging
 from pathlib import Path
 from typing import Optional
 from pydantic import ValidationError
-from src.user_schema import UserProfile
+from src.schemas import UserProfile
+from src.settings import DATA_DIR
 
 logger = logging.getLogger(__name__)
 
 class UserMemory:
-    def __init__(self, file_path: Path = Path("data/user_profile.json")):
+    def __init__(self, file_path: Path = DATA_DIR / "user_profile.json"):
         self.file_path = file_path
         
         # Create the data directory if it doesn't exist so you can save files there later
