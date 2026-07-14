@@ -1,0 +1,65 @@
+# ── Secrets & environment ──────────────────────────────────────────
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+secrets/
+
+# ── Python ─────────────────────────────────────────────────────────
+.venv/
+venv/
+env/
+**/__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+*.egg-info/
+.eggs/
+dist/
+build/
+*.egg
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+.tox/
+.ipynb_checkpoints/
+**/.ipynb_checkpoints/
+
+# ── Node / frontend ────────────────────────────────────────────────
+node_modules/
+frontend/dist/
+frontend/dist-ssr/
+*.local
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# ── Agent runtime data & indexes ───────────────────────────────────
+hackathon agent/data/
+hackathon agent/src/assistant/faiss_index/
+hackathon agent/out.json
+*.faiss
+*.pkl
+
+# ── Editors & OS ───────────────────────────────────────────────────
+.vscode/*
+!.vscode/extensions.json
+.idea/
+*.swp
+*.swo
+*~
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# ── Logs & temp ────────────────────────────────────────────────────
+logs/
+*.log
+tmp/
+temp/
+*.tmp
