@@ -14,13 +14,43 @@ class Hackathon(BaseModel):
     
     start_date: Optional[str] = None
     submission_deadline: Optional[str] = None
+    duration_days: Optional[int] = None
     location: Optional[str] = None
+    location_mode: Optional[str] = None  # 'online', 'in-person', 'hybrid'
     tags: List[str] = Field(default_factory=list)
+    status: str = "open"  # 'upcoming', 'open', 'ended'
+    
     prize: Optional[str] = None
+    prize_value: float = 0.0
+    prize_currency: str = "USD"
+    prize_breakdown: List[dict] = Field(default_factory=list)
+    
+    registrations_count: int = 0
+    participant_velocity: float = 0.0  # registrations growth per day
+    
+    organizer_name: Optional[str] = None
+    organizer_url: Optional[str] = None
+    managed_by_platform: bool = False
+    
+    featured: bool = False
     description: Optional[str] = None
+    thumbnail_url: Optional[str] = None
+    eligibility_rules: List[str] = Field(default_factory=list)
+    time_left_text: Optional[str] = None
+    embedding: Optional[List[float]] = None
+    
+    # Detailed scoring breakdown
+    tfidf_score: float = 0.0
+    embedding_score: float = 0.0
+    prize_score: float = 0.0
+    popularity_score: float = 0.0
+    urgency_score: float = 0.0
+    competition_score: float = 0.0
     
     relevance_score: float = 0.0
     discovered_at: str = Field(default_factory=lambda: datetime.utcnow().isoformat())
+    last_seen_at: Optional[str] = None
+    last_updated_at: Optional[str] = None
 
     def model_dump_ser(self) -> dict:
         """Helper for JSON serialization in some graph contexts."""
@@ -49,3 +79,13 @@ class Recommendation(BaseModel):
     suggested_action: Literal["apply_now", "watch", "ignore"] = Field(
         description="Suggested action based on score and urgency"
     )
+
+
+class UserProfile(BaseModel):
+    skill_level: Literal["beginner", "intermediate", "advanced"]
+    domains: List[str] = Field(default_factory=list)
+    tech_stack: List[str] = Field(default_factory=list)
+    availability_mode: Literal["online", "offline", "hybrid", "any"] = "any"
+    location: str = ""
+    goals: List[str] = Field(default_factory=list)
+
