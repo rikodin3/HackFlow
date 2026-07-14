@@ -1,7 +1,7 @@
 """Graph Nodes. These are the "workers" in the agent system."""
 
 import logging
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import List, Literal, Optional
 
 from .state import AgentState
@@ -15,10 +15,24 @@ from src.schemas import Recommendation
 
 logger = logging.getLogger(__name__)
 
-memory_system = Memory()
-cache_meta = ScrapeCache()
+memory_system = None
+cache_meta = None
 settings = Settings()
 CACHE_KEY = "global"
+
+
+def _memory() -> Memory:
+    global memory_system
+    if memory_system is None:
+        memory_system = Memory()
+    return memory_system
+
+
+def _cache() -> ScrapeCache:
+    global cache_meta
+    if cache_meta is None:
+        cache_meta = ScrapeCache()
+    return cache_meta
 
 
 def _dedupe_hackathons(hackathons: List) -> List:
@@ -59,11 +73,26 @@ def _attach_embeddings(hackathons: List) -> int:
 def _try_parse_date(date_str: str) -> Optional[datetime]:
     if not date_str:
         return None
-    for fmt in ("%Y-%m-%d", "%Y-%m-%dT%H:%M:%S", "%b %d, %Y", "%B %d, %Y"):
+    
+    date_str_clean = date_str.strip()
+    now_year = datetime.now(timezone.utc).year
+
+    # Try standard formats with year
+    for fmt in ("%Y-%m-%d", "%Y-%m-%dT%H:%M:%S", "%Y-%m-%dT%H:%M:%SZ", "%b %d, %Y", "%B %d, %Y", "%d %b %Y", "%d %B %Y"):
         try:
-            return datetime.strptime(date_str.strip(), fmt)
+            dt = datetime.strptime(date_str_clean, fmt)
+            return dt.replace(tzinfo=timezone.utc)
         except ValueError:
             continue
+
+    # Try formats without year (e.g. "Nov 15" or "November 15")
+    for fmt in ("%b %d", "%B %d", "%d %b", "%d %B"):
+        try:
+            parsed = datetime.strptime(date_str_clean, fmt)
+            return parsed.replace(year=now_year, tzinfo=timezone.utc)
+        except ValueError:
+            continue
+
     return None
 
 
@@ -71,7 +100,10 @@ def _parse_iso_datetime(date_str: Optional[str]) -> Optional[datetime]:
     if not date_str:
         return None
     try:
-        return datetime.fromisoformat(date_str.replace("Z", "+00:00")).replace(tzinfo=None)
+        dt = datetime.fromisoformat(date_str.replace("Z", "+00:00"))
+        if dt.tzinfo is None:
+            dt = dt.replace(tzinfo=timezone.utc)
+        return dt
     except ValueError:
         return None
 
@@ -79,22 +111,39 @@ def _parse_iso_datetime(date_str: Optional[str]) -> Optional[datetime]:
 def _extract_end_date_from_description(description: Optional[str]) -> Optional[datetime]:
     if not description:
         return None
-    parts = description.split(" - ")
-    if len(parts) != 2:
+    import re
+    # Support various separators like ' - ', ' – ', ' — ', ' to '
+    parts = re.split(r'\s*(?:-|–|—|to)\s*', description)
+    if len(parts) < 2:
         return None
-    return _try_parse_date(parts[1])
+    
+    end_date_str = parts[-1].strip()
+    parsed = _try_parse_date(end_date_str)
+    
+    if parsed:
+        start_date_str = parts[0].strip()
+        year_match = re.search(r'\b(20\d{2})\b', start_date_str)
+        if year_match:
+            parsed = parsed.replace(year=int(year_match.group(1)), tzinfo=timezone.utc)
+            
+    return parsed
 
 
 def _get_submission_deadline(hackathon) -> Optional[datetime]:
     deadline = getattr(hackathon, "submission_deadline", None)
-    parsed = _try_parse_date(deadline) if deadline else None
+    if not deadline:
+        return _extract_end_date_from_description(getattr(hackathon, "description", None))
+    # If already a datetime (or string that needs parsing)
+    if isinstance(deadline, datetime):
+        return deadline.replace(tzinfo=timezone.utc) if deadline.tzinfo is None else deadline
+    parsed = _try_parse_date(str(deadline))
     if parsed:
         return parsed
     return _extract_end_date_from_description(getattr(hackathon, "description", None))
 
 
 def _prune_hackathons(hackathons: List) -> tuple[List, int, int]:
-    now = datetime.utcnow()
+    now = datetime.now(timezone.utc)
     active = []
     ended_count = 0
     stale_count = 0
@@ -123,6 +172,7 @@ def load_memory_node(state: AgentState) -> AgentState:
     """
     logger.info("--- Node: Load Memory ---")
 
+    memory_system = _memory()
     hackathons = memory_system.load_all()
     hackathons = _dedupe_hackathons(hackathons)
 
@@ -147,6 +197,8 @@ def scraper_node(state: AgentState) -> AgentState:
     """
     logger.info("--- Node: Scraper ---")
 
+    memory_system = _memory()
+    cache_meta = _cache()
     if cache_meta.is_fresh(CACHE_KEY, settings.SCRAPE_CACHE_TTL_HOURS) and memory_system.has_items():
         cached = memory_system.load_all()
         cached = _dedupe_hackathons(cached)
@@ -202,6 +254,7 @@ def memory_filter_node(state: AgentState) -> AgentState:
             "from_cache": True,
         }
 
+    memory_system = _memory()
     known_hackathons = memory_system.load_all()
     known_urls = {str(h.url) for h in known_hackathons}
 
@@ -302,7 +355,7 @@ def ranker_node(state: AgentState) -> AgentState:
 
     sorted_hacks = sorted(hackathons, key=lambda x: getattr(x, "relevance_score", 0.0), reverse=True)
 
-    top_n = sorted_hacks[:5]
+    top_n = sorted_hacks[:settings.RANKER_TOP_N]
     logger.info(f"Selected top {len(top_n)} recommendations")
 
     return {
@@ -331,8 +384,8 @@ def selection_explanation_node(state: AgentState) -> AgentState:
         logger.warning("No user profile found in state.")
 
     final_recs = []
-    today = datetime.now()
-    top_k = 3
+    today = datetime.now(timezone.utc)
+    top_k = settings.SELECTION_TOP_K
 
     seen_names = set()
 
@@ -388,7 +441,7 @@ def selection_explanation_node(state: AgentState) -> AgentState:
         else:
             reasons_parts.append("Generic match")
 
-        mode = getattr(h, 'mode', 'Unknown')
+        mode = getattr(h, 'location_mode', 'Unknown')
         if 'online' in str(mode).lower():
             reasons_parts.append("online event")
 
@@ -399,9 +452,12 @@ def selection_explanation_node(state: AgentState) -> AgentState:
         embed = getattr(h, "embedding_score", 0.0)
         prize = getattr(h, "prize_score", 0.0)
         pop = getattr(h, "popularity_score", 0.0)
+        urgency = getattr(h, "urgency_score", 0.0)
+        competition = getattr(h, "competition_score", 0.0)
+        
         breakdown = (
             f" [Scores: TFIDF={tfidf:.2f}, Embed={embed:.2f}, "
-            f"Prize={prize:.2f}, Pop={pop:.2f}]"
+            f"Prize={prize:.2f}, Pop={pop:.2f}, Urgency={urgency:.2f}, Comp={competition:.2f}]"
         )
 
         reason_str = ". ".join(reasons_parts) + "." + breakdown
@@ -423,3 +479,6 @@ def selection_explanation_node(state: AgentState) -> AgentState:
         "final_recommendations": final_recs[:top_k],
         "messages": [f"Processed {len(final_recs[:top_k])} recommendations."],
     }
+
+
+

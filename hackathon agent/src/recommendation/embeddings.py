@@ -26,6 +26,10 @@ def build_hackathon_text(hackathon: Hackathon) -> str:
         hackathon.description or "",
         hackathon.prize or "",
         hackathon.location or "",
+        hackathon.location_mode or "",
+        hackathon.status or "",
+        f"{hackathon.duration_days} days" if hackathon.duration_days else "",
+        hackathon.organizer_name or "",
         hackathon.start_date or "",
         hackathon.submission_deadline or "",
     ]
