@@ -1,0 +1,45 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap');
+
+@import "tailwindcss";
+
+@theme {
+  /* Font families */
+  --font-sans: "Inter", system-ui, -apple-system, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, monospace;
+
+  /* Colors */
+  --color-hf-bg-primary: #f4f7f5;
+  --color-hf-bg-secondary: #ffffff;
+  --color-hf-bg-tertiary: #f1f5f9;
+  --color-hf-bg-glass: rgba(255, 255, 255, 0.88);
+
+  --color-hf-accent-start: #0a4d3c;
+  --color-hf-accent-end: #0a4d3c;
+  --color-hf-accent-hover: #083e31;
+
+  --color-hf-success: #38735a;
+  --color-hf-warning: #8a6424;
+  --color-hf-error: #ae3d3d;
+  --color-hf-info: #516b88;
+
+  --color-hf-text-primary: #171717;
+  --color-hf-text-secondary: #686868;
+  --color-hf-text-tertiary: #929292;
+
+  --color-hf-border: #e5e5e1;
+  --color-hf-border-glow: rgba(23, 23, 23, 0.12);
+}
+
+body {
+  background:
+    radial-gradient(circle at 82% -12%, rgba(76, 152, 124, 0.23), transparent 34rem),
+    radial-gradient(circle at 18% 110%, rgba(154, 211, 185, 0.2), transparent 28rem),
+    linear-gradient(135deg, #eef5f1 0%, #f8faf9 46%, #edf6f1 100%);
+  color: var(--color-hf-text-primary);
+  font-family: var(--font-sans);
+  margin: 0;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+* { border-color: var(--color-hf-border); }
